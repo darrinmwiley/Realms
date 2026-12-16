@@ -1,0 +1,1007 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pitaya Bud L-System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a lab bench. 3D specimen viewport left, instrument panel right, field notes below. */
+:root{
+  --bg:#f2f4ee; --surface:#ffffff; --fg:#18211a; --muted:#5b685d; --line:#d6dccf;
+  --accent:#c0175a; --scale:#6f8f1f; --stage:#121813; --stage-fg:#e7ede4;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1310; --surface:#161d18; --fg:#e4eae2; --muted:#94a196; --line:#29332c;
+  --accent:#f2558f; --scale:#a8c94a; --stage:#0a0e0b; --stage-fg:#e7ede4; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1310; --surface:#161d18; --fg:#e4eae2; --muted:#94a196; --line:#29332c;
+  --accent:#f2558f; --scale:#a8c94a; --stage:#0a0e0b; --stage-fg:#e7ede4; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.eyebrow i{font-style:italic;text-transform:none;letter-spacing:0}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{max-width:68ch;color:var(--muted);margin:4px 0 0}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media (max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+.bench{display:flex;flex-direction:column;gap:12px;min-width:0}
+#view{position:relative;height:clamp(380px,64vh,720px);background:var(--stage);border-radius:6px;overflow:hidden;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:14px;top:12px;color:var(--stage-fg);font-family:var(--mono);font-size:12px;line-height:1.5;pointer-events:none;text-shadow:0 1px 2px #000a}
+.hud .day{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.01em}
+.hud .stage{color:#f58fb6}
+.hud dl{display:grid;grid-template-columns:auto auto;gap:0 12px;margin:6px 0 0}
+.hud dt{opacity:.65}.hud dd{margin:0;font-variant-numeric:tabular-nums}
+.gl-lost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;color:var(--stage-fg);font-size:13px;opacity:.85}
+.cmp-labels{position:absolute;inset:auto 0 10px 0;display:grid;grid-template-columns:repeat(3,1fr);pointer-events:none}
+.cmp-labels span{text-align:center;color:var(--stage-fg);font-family:var(--mono);font-size:12px;opacity:.85}
+.cmp-labels b{color:#f58fb6;font-weight:500}
+.timeline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.tl-track{position:relative;padding-bottom:20px}
+#tl{width:100%;accent-color:var(--accent)}
+.ticks{position:absolute;left:0;right:0;bottom:0;height:18px;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span::before{content:"";position:absolute;left:50%;top:-6px;width:1px;height:5px;background:var(--line)}
+@media (max-width:620px){.ticks .opt{display:none}}
+button,select{font:inherit}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;min-width:74px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.group{display:flex;flex-direction:column;gap:8px}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.label output{color:var(--fg);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.models{display:flex;flex-direction:column;gap:6px}
+.model{display:grid;grid-template-columns:22px 1fr;gap:2px 8px;text-align:left;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:4px;padding:8px 10px;cursor:pointer}
+.model .k{grid-row:span 2;font-family:var(--display);font-weight:700;font-size:18px;color:var(--muted);line-height:1.2}
+.model .n{font-weight:600;font-size:13.5px}
+.model .d{font-size:12px;color:var(--muted);line-height:1.35}
+.model[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.model[aria-pressed="true"] .k{color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--fg);padding:5px 0;font-size:13px;cursor:pointer;font-family:var(--mono)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lstring{font-family:var(--mono);font-size:11.5px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;word-break:break-all;max-height:132px;overflow:auto;color:var(--fg)}
+.lstring .B{color:var(--scale)}.lstring .O,.lstring .I{color:var(--accent)}.lstring .A{font-weight:600}
+.small{font-size:12px;color:var(--muted);margin:0}
+/* notes */
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px;border-top:1px solid var(--line);padding-top:28px}
+@media (max-width:820px){.notes{grid-template-columns:minmax(0,1fr)}}
+.notes article{min-width:0;display:flex;flex-direction:column;gap:10px}
+.notes article.wide{grid-column:1/-1}
+.notes h2{font-family:var(--display);font-weight:700;font-size:21px;margin:0;letter-spacing:-.005em;text-wrap:balance}
+.notes p,.notes li{max-width:68ch;margin:0}
+.notes ul,.notes ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.eq{font-family:var(--mono);font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.6}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:620px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--surface)}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:var(--mono);font-size:12.5px}
+a{color:var(--accent)}
+.src li{font-size:13.5px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><i>Hylocereus undatus</i> · parametric L-system · phyllotaxis study</div>
+    <h1>Pitaya bud to fruit, grown from <em>one spiral</em></h1>
+    <p class="lede">A single apex lays down every organ on a 137.5° spiral, and in the bud those organs overlap to form the bud wall itself: bracteoles on the ovary and tube, then sepaloid and petaloid tepals, stamens and stigma. The same lattice that sets pineapple fruitlets in 8 and 13 spirals places the pitaya's scales. Three candidate placement models are below. Drag to orbit, scrub the timeline, or compare all three.</p>
+  </header>
+
+  <section class="lab">
+    <div class="bench">
+      <div id="view" aria-label="3D model of a dragonfruit flower bud developing into a fruit">
+        <div class="gl-lost" id="glLost" hidden>3D view paused by the browser. It will come back on its own; reloading the page also restores it.</div>
+        <div class="hud">
+          <div class="day" id="hDay">Day 1</div>
+          <div class="stage" id="hStage">Bud initiation</div>
+          <dl>
+            <dt>length</dt><dd id="hLen">–</dd>
+            <dt>organs</dt><dd id="hOrg">–</dd>
+            <dt>contact spirals</dt><dd id="hPar">–</dd>
+          </dl>
+        </div>
+        <div class="cmp-labels" id="cmpLabels" hidden>
+          <span><b>A</b> lattice · <span id="cp0">–</span></span>
+          <span><b>B</b> equal-area · <span id="cp1">–</span></span>
+          <span><b>C</b> collision · <span id="cp2">–</span></span>
+        </div>
+      </div>
+      <div class="timeline">
+        <button class="btn primary" id="play" type="button">Pause</button>
+        <div class="tl-track">
+          <input type="range" id="tl" min="0" max="1000" value="250" aria-label="Developmental time">
+          <div class="ticks" id="ticks"></div>
+        </div>
+        <select class="btn" id="speed" aria-label="Playback speed">
+          <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="group">
+        <div class="label">Placement model</div>
+        <div class="models" id="models">
+          <button class="model" type="button" data-model="0" aria-pressed="true"><span class="k">A</span><span class="n">Cylindrical lattice</span><span class="d">Pineapple model: constant step along the surface, θ = n·φ.</span></button>
+          <button class="model" type="button" data-model="1" aria-pressed="false"><span class="k">B</span><span class="n">Equal-area lattice</span><span class="d">Vogel's spiral on a surface: each organ claims the same area.</span></button>
+          <button class="model" type="button" data-model="2" aria-pressed="false"><span class="k">C</span><span class="n">Collision-based</span><span class="d">Organ size tracks girth; each new one is pushed up until it fits.</span></button>
+        </div>
+        <label class="chk"><input type="checkbox" id="compare"> Compare all three side by side</label>
+      </div>
+      <div class="group">
+        <div class="label"><span>Divergence angle φ</span><output id="phiOut">137.51°</output></div>
+        <input type="range" id="phi" min="95" max="160" step="0.01" value="137.508">
+        <div class="row"><button class="btn" type="button" id="golden">Golden angle</button><button class="btn" type="button" id="lucas">Lucas 99.5°</button></div>
+      </div>
+      <div class="group">
+        <div class="label"><span>Bracteole density</span><output id="denOut">1.00×</output></div>
+        <input type="range" id="den" min="0.5" max="2" step="0.05" value="1">
+      </div>
+      <div class="group">
+        <div class="label">Highlight parastichies (n mod m)</div>
+        <div class="seg" id="hl">
+          <button type="button" data-m="0" aria-pressed="true">off</button>
+          <button type="button" data-m="3" aria-pressed="false">3</button>
+          <button type="button" data-m="5" aria-pressed="false">5</button>
+          <button type="button" data-m="8" aria-pressed="false">8</button>
+          <button type="button" data-m="13" aria-pressed="false">13</button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="rot" checked> Auto-rotate</label>
+          <label class="chk"><input type="checkbox" id="frame" checked> Auto-frame</label>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label"><span>Derived string</span><output id="strLen">–</output></div>
+        <div class="lstring" id="lstr"></div>
+        <p class="small">B bracteole, O outer tepal, I inner tepal, each with (index, age in days). The apex A keeps adding organs at the centre until day 15; older ones are pushed down and outward along the envelope.</p>
+      </div>
+    </aside>
+  </section>
+
+  <section class="notes">
+    <article>
+      <h2>Why the pineapple model transfers</h2>
+      <p>A cactus flower is a shoot. The ovary wall (pericarpel) and the floral tube are stem tissue, and they carry small leaves called bracteoles on the same spiral that places areoles on the stem. Moving up that spiral, bracteoles grade into green sepaloid outer tepals, then white petaloid inner tepals, then stamens and carpels. One apex makes all of them, in acropetal order.</p>
+      <p>A pineapple has the same structure. Each fruitlet sits in the axil of a bract on a cylindrical axis, the fruitlets line up in 8 and 13 spirals (5 and 21 show on some fruit), and the leafy crown continues the spiral above them. The pitaya's fruit scales are the pericarpel bracteoles, which persist after the tube and perianth wither. So the pineapple lattice applies directly to the scales, and the same index n carries on into the petals.</p>
+      <p>In the bud there is no bare stem to see: the bracteoles and tepals overlap like shingles and together <em>are</em> the bud wall, the way bracts tile a pineapple. The model treats every organ as a patch of one outer envelope (the bud outline plus a pointed ogive dome) and lifts it by an amount that grows with distance from its own base. Wherever two organs overlap, the older one is therefore higher, so the shingling is exact and nothing pokes through. As the bud matures, the dome's exponent draws the apex out into a spire of pale inner tepals, the lowest bracts flare slightly, and at anthesis every organ is blended out of the envelope into a free petal.</p>
+    </article>
+    <article>
+      <h2>Three ways to place organ n</h2>
+      <div class="eq">φ = 360° / τ²  ≈ 137.508°      (golden angle)
+
+Vogel (disc):        θₙ = n·φ,   rₙ = c·√n
+A  cylinder lattice: θₙ = n·φ,   sₙ = s₀ + n·h
+B  equal area:       θₙ = n·φ,   ∫₀^sₙ 2π r(s) ds = n·A₀
+C  collision:        θₙ = n·φ,   sₙ = min s ≥ sₙ₋₁ − dₙ/2
+                     s.t. |xₙ − xⱼ| ≥ (dₙ + dⱼ)/2,  dₙ = k·r(sₙ)</div>
+      <p>s is arc length along the bud's outline (a surface of revolution) and r(s) is its radius. In A the visible spiral pair depends on h against the circumference: as the girth swells, steeper spirals take over (3,5 → 5,8 → 8,13). The HUD measures this live from each scale's two nearest neighbours, so you can watch the pair change as the fruit expands.</p>
+    </article>
+    <article class="wide">
+      <h2>The L-system</h2>
+      <div class="eq">ω  : A(0)
+p₁ : A(n) : n &lt; N_B           → [ &amp; B(n,0) ] /(φ) F(hₙ) A(n+1)     bracteoles on pericarpel + tube
+p₂ : A(n) : N_B ≤ n &lt; N_B+N_O → [ &amp; O(n,0) ] /(φ) A(n+1)           outer (sepaloid) tepals on the rim
+p₃ : A(n) : n &lt; N_B+N_O+N_I   → [ &amp; I(n,0) ] /(φ) A(n+1)           inner (petaloid) tepals
+p₄ : A(n) : otherwise         → [ S(j,0) ]⁸⁹  G(0)                  stamen spiral, gynoecium
+p₅ : X(n,a)                   → X(n, a+Δt)                           every organ ages
+
+interpretation  /(φ): roll about the floral axis        F(hₙ): move along the outline by hₙ (model A, B or C)
+                X(n,a): blade of length L_X(a,t)·σ(u), width W_X(a,t)·ρ(u), elevation α_X(t), bend κ_X(t)
+growth          body outline r(u,t), z(u,t) is interpolated between 8 measured keyframes (day 0 … 55)
+                organ scale = nearest-neighbour spacing at day 19 × local radial and meridional stretch
+envelope        E(s,θ) = outline r(u,t), z(u,t)  ∪  dome r = r_R·(1 + b·sin πt)·(1 − t)^p,  p: 1 → 1.6 draws the apex into a spire
+shingle         xₙ(u,v) = E(sₙ + u·Lₙ, θₙ + v·ψₙ·σ(u)) + N·h,   h = h₀ + τ·(s − sₙ) + fₙ·u²·Lₙ
+                at any point the organ with the lowest base sₙ has the largest h → strict older-over-younger order, no pokes
+                ψₙ = 0.85·spacing / r (≈1.7× overlap sideways), Lₙ = 2.6 × spacing (each covers ~2.5 rows), τ = 0.07
+                fₙ > 0 only on the lowest bracts (slight flare); tepals spiral up the dome to the apex, inner ones form the spire
+emergence       each organ owns a fixed tissue patch w ∈ [Wₙ, Wₙ+ℓₙ] (its mature footprint); front w_k = 0.147·√(H/H₀)
+                γ = ∫ρ/∫ρ with three zones: emerged (1−c)/w_k, apical cap c/δ over [w_k, w_k+δ], unformed tissue → apex point;
+                c = 0.9δ/(w_k+δ) keeps the cap denser than the body, so tips only stretch as they leave it (no retraction),
+                so primordia grow out of the centre and are carried down and out; organs never slide past each other
+                (no gaps open) and size ∝ H/w_k ∝ √H only ever grows
+coverage        ψₙ ≥ 0.7 × angular gap to the nearest overlapping neighbour on either side;  ℓₙ ≥ 1.4·(W_j − Wₙ) for the nearest organ j above n within its sector |θ_j − θₙ| < 0.7ψₙ, so every row laps the next
+deformation     days 0–19: E(w,θ,t) = H(t)·[(1 − μ)·egg(w) + μ·mature(w)],  H: 0.5 → 24 cm logistic,  organs fixed in (w,θ),
+                so the egg's upper half is stretched into the tube and head; no part is added, every organ rides the deformation
+opening         x = (1 − m)·x_shingle + m·x_free,  m = anthesis for tepals, 0.45·anthesis for tube bracts, fruit set for scales</div>
+      <p>This is a timed, parametric L-system in the style of <i>The Algorithmic Beauty of Plants</i>: the derivation finishes early, and visible development comes from growth functions applied to the module ages. Placement positions are stored in the outline's own coordinates, so when the pericarpel swells into fruit the lattice stretches with it rather than being re-laid.</p>
+    </article>
+    <article class="wide">
+      <h2>Developmental timeline used</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Phase</th><th>Model days</th><th>What the model does</th><th>Field data</th></tr></thead>
+        <tbody>
+          <tr><td>Initiation</td><td class="num">0 – 15</td><td>The bud emerges as a 5 mm egg closed by 8 bracts. The apex keeps adding organs at the centre (bracts, then outer and inner tepals) while older ones slide down and out. All 97 exist by day 15.</td><td>Bud emerges from a stem areole.</td></tr>
+          <tr><td>Bud elongation</td><td class="num">4 – 19</td><td>The egg grows on a logistic curve and deforms as one piece: its upper half stretches into the tube and narrows, while the top swells into the pointed perianth head near 24 cm.</td><td>17–21 days bud to anthesis; about 31 cm at opening.</td></tr>
+          <tr><td>Anthesis</td><td class="num">19.8 – 20.3</td><td>Outer tepals reflex, inner tepals cup open, style and about 89 stamens extend. The background goes to night.</td><td>Nocturnal; opens at dusk and closes by morning (about 15 h).</td></tr>
+          <tr><td>Wilting, fruit set</td><td class="num">20.3 – 27</td><td>Perianth collapses and browns; the tube withers to a navel; tube bracteoles drop.</td><td>Withered flower stays on the fruit for a while.</td></tr>
+          <tr><td>Enlargement, ripening</td><td class="num">27 – 55</td><td>Pericarpel swells to about 12 × 9.6 cm; skin turns magenta from day 42; scale tips stay green.</td><td>30–40 days anthesis to harvest; skin reddens, scales stay green.</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article>
+      <h2>Reading the candidates</h2>
+      <ul>
+        <li><b>A</b> gives the cleanest pineapple-like lattice and sparse, long tube bracteoles. Its scale sizes come only from spacing, so it can look regular to the point of mechanical.</li>
+        <li><b>B</b> packs the narrow tube more loosely and the wide equator more densely in step. Its spacing gradient looks the most like real buds.</li>
+        <li><b>C</b> makes organ size follow girth, as Fowler et al. do for cacti and coneflowers. It handles the ovary-to-tube neck best and gives the most irregular, organic fruit.</li>
+        <li>Try φ = 99.5°, or nudge φ by a degree, to see how fragile the spirals are. Away from the golden angle the scales line up into straight ranks.</li>
+      </ul>
+    </article>
+    <article>
+      <h2>To pin it down next</h2>
+      <ol>
+        <li>Count contact parastichies on real buds and ripe fruit (both directions). That one measurement separates A, B and C quickly.</li>
+        <li>Fit the 8 outline keyframes to photographed silhouettes at known days, then swap the keyframes for smooth growth functions.</li>
+        <li>Measure bracteole length against position along the tube to replace the two zone constants.</li>
+        <li>For a game or render mesh: bake one model at chosen days into LODs; the organ buffer is already a single indexed mesh.</li>
+      </ol>
+    </article>
+    <article class="wide">
+      <h2>Sources</h2>
+      <ul class="src">
+        <li>Prusinkiewicz &amp; Lindenmayer, <a href="http://algorithmicbotany.org/papers/abop/abop.pdf">The Algorithmic Beauty of Plants</a>, ch. 4 Phyllotaxis (Vogel's formula, cylindrical model, pineapple and cone figures); course notes: <a href="https://algorithmicbotany.org/vmm/section13.html">spiral phyllotaxis section</a>.</li>
+        <li>Fowler, Hanan &amp; Prusinkiewicz (1989), <a href="https://algorithmicbotany.org/papers/modelling-spiral-phyllotaxis.html">Modelling spiral phyllotaxis</a>: the cylindrical lattice behind the pineapple and pine cone models.</li>
+        <li>Fowler, Prusinkiewicz &amp; Battjes (1992), <a href="https://www.algorithmicbotany.org/papers/phyllo.sig92.pdf">A collision-based model of spiral phyllotaxis</a>, SIGGRAPH '92: organs of varying size on arbitrary surfaces of revolution.</li>
+        <li>Pitaya phenology: <a href="https://worldveg.tind.io/record/30925">Flowering and fruit growth of pitaya (H. undatus)</a>; <a href="https://mail.uasbangalore.edu.in/wp-content/uploads/2024/12/17.pdf">UAS Bangalore study</a> (17.75 ± 0.96 days bud to opening); <a href="https://oasisbr.ibict.br/vufind/Record/UFLA_0fc316e9b1280fb59d32ee873d4b4f4d">Reproductive phenology of red pitaya, Lavras MG</a> (19–21 days); <a href="https://www.revista-agroproductividad.org/index.php/agroproductividad/en/article/view/182">Agroproductividad</a> (degree-day constants).</li>
+      </ul>
+      <p class="small">Outline dimensions per day and organ counts are modelling estimates chosen to match the field ranges above. They are not measurements.</p>
+    </article>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const mix3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+const TAU=Math.PI*2;
+
+/* ---------- outline keyframes (cm). idx 0 base, 1-3 pericarpel, 4 neck, 5-6 tube, 7 rim, 8-9 throat ---------- */
+const KF=[
+ {D:0,   z:[0,.3,.6,.9,1.1,1.25,1.4,1.5,1.4,1.3],              r:[.3,.6,.72,.75,.72,.66,.58,.5,.25,.08]},
+ {D:6,   z:[0,.9,1.8,2.7,3.3,3.9,4.5,5.0,4.8,4.5],             r:[.6,1.25,1.5,1.5,1.4,1.3,1.2,1.1,.5,.1]},
+ {D:12,  z:[0,1.6,3,4.3,5.6,8.5,11.5,14,13.6,13],              r:[.8,1.9,2.2,1.9,1.4,1.2,1.3,1.5,.7,.15]},
+ {D:19,  z:[0,2,3.8,5.8,7.8,11.2,14.9,17.9,17.3,16.5],          r:[.9,2.2,2.5,2.2,1.45,1.6,1.9,2.3,.9,.15]},
+ {D:20,  z:[0,2,3.8,5.8,7.8,11.2,14.9,17.9,17.1,15.1],          r:[.9,2.2,2.5,2.2,1.45,1.6,1.9,2.6,1.1,.3]},
+ {D:21.5,z:[0,2,3.8,5.8,7.8,11.2,14.6,17.5,17.1,16.4],          r:[.9,2.2,2.5,2.15,1.4,1.35,1.2,1.35,.65,.15]},
+ {D:27,  z:[0,2.6,4.6,6.6,8.0,9.2,10.2,10.8,10.6,10.3],        r:[1.0,2.8,3.2,2.7,1.3,.8,.6,.5,.25,.1]},
+ {D:40,  z:[0,3,5.7,8.4,10,10.8,11.3,11.6,11.4,11.1],          r:[1.1,3.9,4.5,3.8,1.5,.65,.45,.35,.2,.08]},
+ {D:55,  z:[0,3.1,6,8.9,10.6,11.3,11.7,11.9,11.7,11.4],        r:[1.2,4.2,4.8,4.0,1.6,.6,.4,.3,.18,.07]},
+];
+const NPT=10;
+function cr(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t;return .5*(2*p1+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);}
+function prof(P,idx){
+  idx=clamp(idx,0,NPT-1-1e-6);const i=Math.floor(idx),t=idx-i;
+  const g=(a,k)=>a[Math.max(0,Math.min(NPT-1,k))];
+  return {z:cr(g(P.z,i-1),g(P.z,i),g(P.z,i+1),g(P.z,i+2),t), r:Math.max(.02,cr(g(P.r,i-1),g(P.r,i),g(P.r,i+1),g(P.r,i+2),t))};
+}
+function profileAt(D){
+  let i=0;while(i<KF.length-2&&D>KF[i+1].D)i++;
+  const a=KF[i],b=KF[i+1];let t=clamp((D-a.D)/(b.D-a.D),0,1);t=lerp(t,t*t*(3-2*t),.5);
+  return {z:a.z.map((v,k)=>lerp(v,b.z[k],t)),r:a.r.map((v,k)=>lerp(v,b.r[k],t))};
+}
+
+/* ---------- reference tables on the day-19 bud ---------- */
+const REF=KF[3],NS=900,IMAX=7;
+const tI=[],tS=[],tA=[],tR=[];
+(()=>{let s=0,a=0,prev=prof(REF,0);
+ for(let i=0;i<=NS;i++){const idx=IMAX*i/NS,p=prof(REF,idx);
+  if(i){const ds=Math.hypot(p.r-prev.r,p.z-prev.z);s+=ds;a+=Math.PI*(p.r+prev.r)*ds;}
+  tI.push(idx);tS.push(s);tA.push(a);tR.push(p.r);prev=p;}})();
+function itp(xs,ys,x){let lo=0,hi=xs.length-1;if(x<=xs[0])return ys[0];if(x>=xs[hi])return ys[hi];
+  while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]>x)hi=m;else lo=m;}
+  const t=(x-xs[lo])/(xs[hi]-xs[lo]||1);return lerp(ys[lo],ys[hi],t);}
+const S=i=>itp(tI,tS,i),invS=s=>itp(tS,tI,s),Ar=i=>itp(tI,tA,i),invA=a=>itp(tA,tI,a),rAtS=s=>itp(tS,tR,s);
+function dlen(P,idx){const h=.01,a=prof(P,idx),b=prof(P,Math.min(NPT-1-1e-6,idx+h));return Math.hypot(b.r-a.r,b.z-a.z)/h;}
+
+function sdist(a,b){let d=Math.abs(a.theta-b.theta)%TAU;if(d>Math.PI)d=TAU-d;return Math.hypot(d*(a.r+b.r)/2,a.s-b.s);}
+
+/* ---------- layouts ---------- */
+const ZONES=[['P',.35,3.85],['T',4.15,6.85]];
+const NO=0,NI=21,NSTAM=89,NSTIG=21;   /* one layer of surrounding petals (the stalk/head series) + the white tepals */
+const NECK=4.05, NECK_RATIO=.58, RANK_LIFT=.0035;   /* outline index of the waist between fruit and flower */
+const PSI_G=.245;   /* half-width (rad) of every green petal: stalk and head alike */
+function layout(model,den,phi){
+  const org=[];let n=0;
+  if(model<2){
+    for(const [z,i0,i1] of ZONES){
+      const N=Math.max(3,Math.round((z==='P'?34:25)*den));
+      for(let k=0;k<N;k++){const f=(k+.5)/N;
+        const idx=model===0?invS(lerp(S(i0),S(i1),f)):invA(lerp(Ar(i0),Ar(i1),f));
+        org.push({n,zone:z,idx,s:S(idx),r:itp(tI,tR,idx),theta:n*phi});n++;}
+    }
+  }else{
+    for(const [z,i0,i1] of ZONES){
+      const k=(z==='P'?.85:2.1)/Math.sqrt(den);const s0=S(i0),s1=S(i1);
+      let sPrev=null,guard=0;
+      while(org.length<260&&guard++<400){
+        const theta=n*phi;let s=sPrev===null?s0+k*rAtS(s0)/2:Math.max(s0+k*rAtS(s0)/2,sPrev-k*rAtS(sPrev)*.5);
+        let placed=false;
+        for(let it=0;it<4000;it++){
+          const r=rAtS(s),d=k*r;if(s+d*.35>s1)break;
+          const cand={theta,s,r,d};let ok=true;
+          for(let j=org.length-1;j>=0;j--){const o=org[j];if(Math.abs(o.s-s)>(d+o.d)/2)continue;
+            if(sdist(cand,o)<(d+o.d)/2*.98){ok=false;break;}}
+          if(ok){org.push({n,zone:z,idx:invS(s),s,r,d,theta});sPrev=s;n++;placed=true;break;}
+          s+=.012*d;
+        }
+        if(!placed)break;
+      }
+    }
+  }
+  for(const g of org){
+    let nn=1e9;for(const h of org)if(h!==g)nn=Math.min(nn,sdist(g,h));
+    if(nn>50)nn=1;g.nn=nn;
+    const circ=TAU*g.r;
+    if(g.zone==='P'){g.Wref=Math.min(nn*1.0,circ/3);g.Lref=nn*1.35;}
+    else{g.Wref=Math.min(nn*.55,circ/4);g.Lref=Math.min(nn*1.9,5.5);}
+    g.lenRef=dlen(REF,g.idx);
+  }
+  const nB=org.length,Ntot=nB+NO+NI;
+  /* final (mature) positions of every organ along the envelope, w ∈ [0,1] */
+  const Wf=[];for(const g of org)Wf.push(itp(MAT.ix,MW,g.idx));
+  /* ONE petal family. Fruit scales, stalk bracts and tepals are the same organ at different places on one spiral.
+     The tepals simply continue the spiral above the last stalk bract, up to the tip. */
+  let wTop=0;for(const w of Wf)wTop=Math.max(wTop,w);
+  for(let q=0;q<NO+NI;q++){const f=(q+1)/(NO+NI+1);Wf.push(lerp(wTop,.97,f));}
+  const Tn=[];for(let n=0;n<Ntot;n++)Tn.push(emergeDayW(Wf[n]));
+  /* σ(w): 0 = fruit form, 1 = flower form, a broad smooth band from mid-bulb, through the neck, into the lower stalk */
+  const wA=itp(MAT.ix,MW,1.5),wB=itp(MAT.ix,MW,5.4);
+  const sig=w=>{const t=clamp((w-wA)/(wB-wA),0,1);return t*t*(3-2*t);};
+  /* local spacing, smoothed along the spiral so nothing about an organ jumps from one neighbour to the next */
+  const nnS=[];for(let n=0;n<nB;n++){let a=0,m=0;for(let j=Math.max(0,n-3);j<=Math.min(nB-1,n+3);j++){a+=org[j].nn;m++;}nnS.push(a/m);}
+  const Lw=[],Psi=[],SG=[];
+  for(let n=0;n<Ntot;n++){
+    const sg=sig(Wf[n]),nn=n<nB?nnS[n]:nnS[nB-1],r=n<nB?org[n].r:1;
+    const psiFruit=Math.min(1.4,.85*nn/r),lFruit=2.6*nn/MAT.sApex,lFlower=Math.max(.01,1-Wf[n]-.004);
+    Psi.push(n>=nB?(n<nB+NO?.3:.42):lerp(psiFruit,PSI_G,sg));Lw.push(Math.min(lFlower,lerp(lFruit,lFlower,Math.pow(sg,1.2))));SG.push(sg);}
+  /* coverage safety in the fruit form only (flower-form organs already run to the tip) */
+  for(let n=0;n<Ntot;n++){if(SG[n]>.6)continue;let best=2;
+    for(let j=n+1;j<Ntot;j++){let d=((j-n)*phi)%TAU;if(d>Math.PI)d=TAU-d;if(d<Psi[n]*.7&&Wf[j]>Wf[n])best=Math.min(best,Wf[j]);}
+    if(best<2)Lw[n]=Math.min(1-Wf[n]-.004,Math.max(Lw[n],(best-Wf[n])*1.4));}
+  for(let n=0;n<Ntot;n++){let dp=Math.PI,dn=Math.PI;
+    for(let j=0;j<Ntot;j++){if(j===n)continue;
+      const lo=Math.max(Wf[n],Wf[j]),hi=Math.min(Wf[n]+Lw[n],Wf[j]+Lw[j]);if(hi-lo<.25*Math.min(Lw[n],Lw[j]))continue;
+      let d=((j-n)*phi)%TAU;if(d<0)d+=TAU;if(d<Math.PI)dp=Math.min(dp,d);else dn=Math.min(dn,TAU-d);}
+    Psi[n]=Math.min(lerp(1.5,PSI_G*1.35,SG[n]),Math.max(Psi[n],.7*Math.max(dp,dn)));}
+  const Above=[];for(let n=0;n<Ntot;n++){let bj=-1,bw=2;
+    for(let j=n+1;j<Ntot;j++){let d=((j-n)*phi)%TAU;if(d>Math.PI)d=TAU-d;if(d<Psi[n]*.7&&Wf[j]>Wf[n]&&Wf[j]<bw){bw=Wf[j];bj=j;}}
+    Above.push(bj);}
+  /* layer rank: every organ, ordered by base position; lower base → outer → lifted more */
+  const ord=Wf.map((w,n)=>[w,n]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),Rank=new Array(Ntot);
+  ord.forEach(([w,n],i)=>Rank[n]=Ntot-i);
+  return {org,nB,Ntot,phi,Wf,Tn,Lw,Psi,Above,Rank,S:SG};
+}
+
+/* ---------- blade geometry ---------- */
+const SU=16,SV=8,VPB=(SU+1)*(SV+1),IPB=SU*SV*6,CAP=380;
+const SH={
+  tri:u=>Math.pow(1-u,.85)*Math.min(1,.25+u*5),
+  lance:u=>Math.max(.18*(1-u),Math.sin(Math.PI*Math.pow(u,.55))),
+  spat:u=>Math.sin(Math.PI*Math.pow(clamp(u,0,1),1.5))*.95+.05*(1-u),
+  thread:u=>1-.3*u,
+  ovate:u=>Math.max(.5*(1-u),Math.sin(Math.PI*Math.pow(u,.8))),
+  shingle:u=>Math.min(1,.85+.8*u)*Math.pow(Math.max(0,1-u*u),.8),
+  petal:u=>Math.min(1,.8+.9*u)*Math.min(1,Math.pow(Math.max(0,1-u)/.32,.85)),
+  /* inner tepal: narrow base, near-parallel sides, rounded top with a tiny mucro */
+  tomb:u=>u<.8?lerp(.5,1,sstep(0,.55,u)):Math.max(Math.sqrt(Math.max(0,1-((u-.8)/.2)**2)),u>.96?.07:0)
+};
+const bladeIndex=(()=>{const a=new Uint32Array(CAP*IPB);let k=0;
+  for(let b=0;b<CAP;b++){const o=b*VPB;for(let i=0;i<SU;i++)for(let j=0;j<SV;j++){
+    const a0=o+i*(SV+1)+j,a1=a0+1,b0=a0+SV+1,b1=b0+1;a[k++]=a0;a[k++]=a1;a[k++]=b0;a[k++]=a1;a[k++]=b1;a[k++]=b0;}}return a;})();
+
+const TMPF=new Float32Array(VPB*3),TMPS=new Float32Array(VPB*3);
+/* free blade: rooted at P, centre-line bends from alpha by kappa, lateral wrap curvature wc */
+function freeGrid(out,P,eS,eN,eT,L,W,alpha,kappa,cup,shape,wc=0){
+  let cx=P[0],cy=P[1],cz=P[2],o=0;const fn=typeof shape==='function'?shape:SH[shape];
+  for(let i=0;i<=SU;i++){
+    const u=i/SU;
+    if(i){const am=alpha+kappa*(u-.5/SU),ca=Math.cos(am)*L/SU,sa=Math.sin(am)*L/SU;
+      cx+=ca*eS[0]+sa*eN[0];cy+=ca*eS[1]+sa*eN[1];cz+=ca*eS[2]+sa*eN[2];}
+    const a=alpha+kappa*u,ns=-Math.sin(a),nc=Math.cos(a);
+    const nbx=ns*eS[0]+nc*eN[0],nby=ns*eS[1]+nc*eN[1],nbz=ns*eS[2]+nc*eN[2];
+    const w=W*.5*fn(u);
+    for(let j=0;j<=SV;j++){const v=-1+2*j/SV,ov=v*w,oc=cup*v*v*w-wc*ov*ov*.5;
+      out[o]=cx+eT[0]*ov+nbx*oc;out[o+1]=cy+eT[1]*ov+nby*oc;out[o+2]=cz+eT[2]*ov+nbz*oc;o+=3;}
+  }
+}
+/* shingle: the organ is a patch of the envelope E(s,θ), lifted by h = h0 + τ(s − s0) + f·u²·L.
+   At any point the organ with the lowest base s0 is highest, so older organs always lie over younger ones. */
+function shingleGrid(out,env,th,sFn,psi,shape,h0,tau,flare,ac=0,hr=0,sl0=null,pw=0){
+  const fn=typeof shape==='function'?shape:SH[shape];let o=0;const s0=sFn(0),L=sFn(1)-s0,rq=.12*env.rmax;
+  for(let i=0;i<=SU;i++){
+    const u=i/SU,s=Math.min(sFn(u),env.sApex-1e-4),e=envAt(env,s);
+    /* organs that close the apex widen into wedges instead of tapering, so the top ring wraps the cone */
+    /* pw > 0: width given in cm, so the outline keeps its true shape even where the bud narrows to its apex */
+    const w=pw>0?Math.min(1.45,pw*fn(u)/Math.max(e.r,.03)):lerp(psi*fn(u),Math.max(psi,1.65),ac*sstep(.3,1,u));
+    /* lift fades with the local radius, so every tip meets at the apex point */
+    /* every lift term grows with absolute distance from the organ's own base and is never larger for a
+       younger organ, so at any point the older (lower-based) organ stays on top */
+    const d=Math.max(0,s-(sl0===null?s0:sl0)),Lf_=1.6*env.scale+.08,sagC=1-Math.cos(psi/SV);
+    const h=(h0+hr*sstep(0,.6*env.scale+.03,d)+tau*d+flare*d*d/(d+Lf_))*(e.r/(e.r+rq))+e.r*sagC;
+    for(let j=0;j<=SV;j++){const v=-1+2*j/SV,a=th+v*w,c=Math.cos(a),sn=Math.sin(a);
+      out[o]=(e.r+e.dz*h)*c;out[o+1]=e.z-e.dr*h;out[o+2]=(e.r+e.dz*h)*sn;o+=3;}
+  }
+}
+function emit(st,A,B,m,cb,ct,inn=0){
+  if(st.nb>=CAP)return;const pos=st.pos,col=st.col;st.inn.fill(inn,st.nb*VPB,(st.nb+1)*VPB);let o=st.nb*VPB*3;st.nb++;let k=0;
+  for(let i=0;i<=SU;i++){const u=i/SU,tc=sstep(.3,1,u);
+    for(let j=0;j<=SV;j++){const v=-1+2*j/SV;
+      const x=lerp(A[k],B[k],m),y=lerp(A[k+1],B[k+1],m),z=lerp(A[k+2],B[k+2],m);k+=3;
+      const te=Math.max(tc,.55*v*v*v*v),sh=1-.12*v*v;
+      pos[o]=x;pos[o+1]=y;pos[o+2]=z;
+      col[o]=lerp(cb[0],ct[0],te)*sh;col[o+1]=lerp(cb[1],ct[1],te)*sh;col[o+2]=lerp(cb[2],ct[2],te)*sh;o+=3;
+      if(y>st.maxY)st.maxY=y;const rad=Math.hypot(x,z);if(rad>st.maxR)st.maxR=rad;}}
+}
+function bladeNormals(st){
+  const P=st.pos,N=st.nrm,R=SV+1;
+  for(let b=0;b<st.nb;b++){const base=b*VPB;
+    for(let i=0;i<=SU;i++)for(let j=0;j<=SV;j++){
+      const i0=Math.max(0,i-1),i1=Math.min(SU,i+1),j0=Math.max(0,j-1),j1=Math.min(SV,j+1);
+      const a=(base+i0*R+j)*3,c=(base+i1*R+j)*3,d=(base+i*R+j0)*3,e=(base+i*R+j1)*3;
+      const ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[e]-P[d],vy=P[e+1]-P[d+1],vz=P[e+2]-P[d+2];
+      /* matches the triangle winding (a0,a1,b0): n = dv × du */
+      let nx=vy*uz-vz*uy,ny=vz*ux-vx*uz,nz=vx*uy-vy*ux;const l=Math.hypot(nx,ny,nz);
+      const o=(base+i*R+j)*3;if(l>1e-12){N[o]=nx/l;N[o+1]=ny/l;N[o+2]=nz/l;}else{N[o]=0;N[o+1]=0;N[o+2]=0;}}
+    /* where the blade pinches to a point (zero width at tip or base) borrow the nearest row's normal */
+    for(let pass=0;pass<2;pass++)for(let i0=0;i0<=SU;i0++){const i=pass?SU-i0:i0,k=pass?i+1:i-1;if(k<0||k>SU)continue;
+      for(let j=0;j<=SV;j++){const o=(base+i*R+j)*3;if(N[o]||N[o+1]||N[o+2])continue;const q=(base+k*R+j)*3;N[o]=N[q];N[o+1]=N[q+1];N[o+2]=N[q+2];}}
+  }
+}
+const TMPU=new Float32Array(VPB*3),UFR=[];for(let i=0;i<=SU;i++)UFR.push({C:[0,0,0],t:[0,0,0],b:[0,0,0],n:[0,0,0],seg:0});
+/* UNFURL. Take a blade exactly as it lies in the bud (src) and peel it away from the bud about its own base:
+   every segment's direction is rotated outward by β(u) = β0 + κ·u about the blade's own lateral axis.
+   Segment lengths are kept (× grow), lateral offsets are kept (the edge curl relaxes by `flat`), so the petal that
+   opens is the same petal that was folded: nothing appears from nowhere and nothing changes shape abruptly. */
+function unfurlGrid(out,src,b0,kap,grow,flat,ws=1,str=0){
+  const R=SV+1,mid=SV>>1;let pb=[1,0,0],pn=null;
+  for(let i=0;i<=SU;i++){const F=UFR[i];const ic=(i*R+mid)*3;F.C[0]=src[ic];F.C[1]=src[ic+1];F.C[2]=src[ic+2];
+    const i1=i<SU?i:i-1,i2=i1+1,a=(i1*R+mid)*3,c=(i2*R+mid)*3;
+    let tx=src[c]-src[a],ty=src[c+1]-src[a+1],tz=src[c+2]-src[a+2];const sl=Math.hypot(tx,ty,tz);
+    if(sl<1e-7&&i>0){F.t[0]=UFR[i-1].t[0];F.t[1]=UFR[i-1].t[1];F.t[2]=UFR[i-1].t[2];}else{F.t[0]=tx/(sl||1);F.t[1]=ty/(sl||1);F.t[2]=tz/(sl||1);}
+    if(i<SU){const n2=((i+1)*R+mid)*3;F.seg=Math.hypot(src[n2]-src[ic],src[n2+1]-src[ic+1],src[n2+2]-src[ic+2]);}else F.seg=0;
+    const l0=(i*R)*3,l1=(i*R+SV)*3;let bx=src[l1]-src[l0],by=src[l1+1]-src[l0+1],bz=src[l1+2]-src[l0+2];
+    if(Math.hypot(bx,by,bz)<1e-7){bx=pb[0];by=pb[1];bz=pb[2];}
+    const t=F.t,d=bx*t[0]+by*t[1]+bz*t[2];bx-=d*t[0];by-=d*t[1];bz-=d*t[2];const bl=Math.hypot(bx,by,bz)||1;
+    F.b[0]=bx/bl;F.b[1]=by/bl;F.b[2]=bz/bl;pb=F.b.slice();
+    let nx=t[1]*F.b[2]-t[2]*F.b[1],ny=t[2]*F.b[0]-t[0]*F.b[2],nz=t[0]*F.b[1]-t[1]*F.b[0];
+    const ref=pn?pn[0]*nx+pn[1]*ny+pn[2]*nz:(nx*F.C[0]+nz*F.C[2]);if(ref<0){nx=-nx;ny=-ny;nz=-nz;}
+    F.n[0]=nx;F.n[1]=ny;F.n[2]=nz;pn=F.n;}
+  let cx=UFR[0].C[0],cy=UFR[0].C[1],cz=UFR[0].C[2],o=0;
+  const T0=UFR[0].t,N0=UFR[0].n;
+  for(let i=0;i<=SU;i++){const F=UFR[i],u=i/SU,be=b0+kap*u,cb=Math.cos(be),sb=Math.sin(be),b=F.b;
+    /* str: how far the petal lets go of the bud's curve and straightens out */
+    let t=F.t,n=F.n;
+    if(str>0){const tt=[lerp(t[0],T0[0],str),lerp(t[1],T0[1],str),lerp(t[2],T0[2],str)],tl=Math.hypot(...tt)||1,
+      nn=[lerp(n[0],N0[0],str),lerp(n[1],N0[1],str),lerp(n[2],N0[2],str)],nl=Math.hypot(...nn)||1;
+      t=[tt[0]/tl,tt[1]/tl,tt[2]/tl];n=[nn[0]/nl,nn[1]/nl,nn[2]/nl];}
+    const tx=cb*t[0]+sb*n[0],ty=cb*t[1]+sb*n[1],tz=cb*t[2]+sb*n[2],nx=-sb*t[0]+cb*n[0],ny=-sb*t[1]+cb*n[1],nz=-sb*t[2]+cb*n[2];
+    for(let j=0;j<=SV;j++){const k=(i*R+j)*3,dx=src[k]-F.C[0],dy=src[k+1]-F.C[1],dz=src[k+2]-F.C[2];
+      const x=(dx*b[0]+dy*b[1]+dz*b[2])*ws,y=(dx*n[0]+dy*n[1]+dz*n[2])*(1-flat)*ws,z=dx*t[0]+dy*t[1]+dz*t[2];
+      out[o]=cx+x*b[0]+y*nx+z*tx;out[o+1]=cy+x*b[1]+y*ny+z*ty;out[o+2]=cz+x*b[2]+y*nz+z*tz;o+=3;}
+    cx+=F.seg*grow*tx;cy+=F.seg*grow*ty;cz+=F.seg*grow*tz;}
+}
+/* per-organ opening: outer (older) petals start first, inner ones follow */
+function openOf(lay,n,D){const rf=1-lay.Rank[n]/lay.Ntot;return sstep(19.55+.22*rf,20.05+.22*rf,D);}
+/* inner (white) tepal as it lies in the bud: a tombstone-shaped petal attached at the rim of the *current* bud,
+   lining the inside of the head just under the green layer: its centre-line follows the head's own profile and
+   it wraps around the curve. It is the same petal that later unfurls; it is never outside the bud. */
+function innerGrid(out,env,th,sc,halfW,rank){
+  /* the white petal keeps one tombstone outline for life; it fits in the bud by nesting, not by folding:
+     each sits at its own depth inside the green layer, and runs from the rim only as far up the head as the head is
+     still wide enough to hold its full width — the narrow green tip above is just the outer tepals converging */
+  const c=Math.cos(th),sn=Math.sin(th),tx=-sn,tz=c,inset=(.18+.22*rank)*sc+.01,s0=env.sRim;
+  let s1=s0;for(let k=1;k<=80;k++){const sv=lerp(env.sRim,env.sApex,k/80);if(envAt(env,sv).r-inset>=halfW)s1=sv;else if(sv>s0+.5*sc)break;}
+  s1=Math.max(s1,s0+2.2*halfW);
+  let o=0;
+  for(let i=0;i<=SU;i++){const u=i/SU,e=envAt(env,lerp(s0,s1,u)),ri=Math.max(.12*sc,e.r-inset);
+    const w=halfW*SH.tomb(u),R=Math.max(ri,1.1*halfW);
+    for(let j=0;j<=SV;j++){const v=-1+2*j/SV,x=v*w,y=x*x/(2*R);
+      out[o]=ri*c+x*tx-y*c;out[o+1]=e.z;out[o+2]=ri*sn+x*tz-y*sn;o+=3;}}
+}
+/* WHITE PETAL, one shape for life. A tombstone-outlined petal attached at the rim of the current bud. In the bud it
+   runs up the inside of the head, just under the green layer, rolled around the bud's own curve (curl radius = its
+   distance from the axis), which is how a full-size petal fits. Opening (oI 0→1) does two things only: the petal
+   pivots outward about the rim, bending more toward its tip, and its curl relaxes (radius → ∞) until it lies flat.
+   Arc lengths along and across the petal are preserved, so its outline and size never change. */
+function innerPetal(out,env,th,sc,halfW,rank,oI,wilt,wk,lk,oN=oI){
+  const c=Math.cos(th),sn=Math.sin(th),inset=(.18+.22*rank)*sc+.01,s0=env.sRim;
+  /* run almost all the way up the inside of the head */
+  /* tips stop where the head is still HOLE wide, leaving an open circle at the centre of the white globe */
+  const HOLE=1.15*sc;let s1=s0+2.2*halfW;
+  for(let k=1;k<=120;k++){const sv=lerp(env.sRim,env.sApex,k/120);if(envAt(env,sv).r-inset>=HOLE)s1=Math.max(s1,sv);}
+  const R0=[],Z0=[];for(let i=0;i<=SU;i++){const e=envAt(env,lerp(s0,s1,i/SU));R0.push(Math.max(.05*sc,e.r-inset));Z0.push(e.z);}
+  /* as soon as the globe shows, the petals lean out a little, so the hole at its centre opens wider */
+  const early=0;
+  const b0=((1.0-.3*rank)*oI+early)*(1-.85*wilt),kap=.45*oI*(1-.6*wilt)-.5*wilt,grow=(1+.35*oI)*lk;
+  let rho=R0[0],z=Z0[0],o=0;
+  for(let i=0;i<=SU;i++){const u=i/SU,i1=i<SU?i:i-1;
+    const dr=R0[i1+1]-R0[i1],dz=Z0[i1+1]-Z0[i1],seg=Math.hypot(dr,dz),phi=Math.atan2(dz,dr)-(b0+kap*u);
+    const nr=Math.sin(phi),nzz=-Math.cos(phi);            /* outward normal of the (rotated) centre-line, in the (ρ,z) plane */
+    const w=halfW*SH.tomb(u)*wk;
+    /* curl: wrapped round the bud at oI=0, flat at oI=1; never rolled past about one turn, so it unrolls cleanly */
+    const Rc=lerp(R0[i],Math.max(R0[i],w/2.8),sstep(0,.25,oI))/Math.max(.03,1-oI);   /* tightly rolled (hidden) in the bud */
+    for(let j=0;j<=SV;j++){const v=-1+2*j/SV,x=v*w,a=x/Rc,lat=Rc*Math.sin(a),dep=Rc*(1-Math.cos(a));
+      const pr=rho-dep*nr,pz=z-dep*nzz;
+      out[o]=pr*c-lat*sn;out[o+1]=pz;out[o+2]=pr*sn+lat*c;o+=3;}
+    if(i<SU){rho+=Math.cos(phi)*seg*grow;z+=Math.sin(phi)*seg*grow;}}
+}
+function blade(st,P,eS,eN,eT,L,W,alpha,kappa,cup,shape,cb,ct,wc=0){freeGrid(TMPF,P,eS,eN,eT,L,W,alpha,kappa,cup,shape,wc);emit(st,TMPF,TMPF,0,cb,ct);}
+
+/* ---------- envelope: body outline + ogive dome r(t) = r_R(1 + b sin πt)(1 − t)^p ---------- */
+const DOME={D:[0,6,12,19,20],H:[.9,2.4,4.6,9.0,9.0],b:[.12,.25,.5,.95,.95],p:[1,.95,.8,.55,.55]};
+function buildEnv(Pc,D,E){
+  const c=1-E.o,NBr=140,NDr=70,r=[],z=[],ix=[];
+  for(let i=0;i<=NBr;i++){const x=7*i/NBr,q=prof(Pc,x);r.push(q.r);z.push(q.z);ix.push(x);}
+  const rR=r[NBr],zR=z[NBr],H=Math.max(.001,itp(DOME.D,DOME.H,D)*c),b=itp(DOME.D,DOME.b,D),pp=itp(DOME.D,DOME.p,D);
+  for(let i=1;i<=NDr;i++){const t=i/NDr;r.push(Math.max(0,rR*(1+b*Math.sin(Math.PI*Math.min(1,t*1.1)))*Math.pow(1-t,pp)));z.push(zR+H*t);ix.push(7+t);}
+  const s=[0];for(let i=1;i<r.length;i++)s.push(s[i-1]+Math.max(1e-5,Math.hypot(r[i]-r[i-1],z[i]-z[i-1])));
+  return {r,z,s,ix,sRim:s[NBr],sApex:s[s.length-1],H,scale:1,rmax:Math.max(...r)};
+}
+function envAt(env,sv){
+  const S_=env.s;let lo=0,hi=S_.length-1;sv=clamp(sv,0,S_[hi]);
+  while(hi-lo>1){const m=(lo+hi)>>1;if(S_[m]>sv)hi=m;else lo=m;}
+  const ds=S_[hi]-S_[lo],t=(sv-S_[lo])/ds;
+  return {r:lerp(env.r[lo],env.r[hi],t),z:lerp(env.z[lo],env.z[hi],t),dr:(env.r[hi]-env.r[lo])/ds,dz:(env.z[hi]-env.z[lo])/ds};
+}
+
+/* ---------- one deforming envelope for the whole bud (days 0–19) ----------
+   E(w,θ,t) = H(t) · [ (1−μ)·egg(w) + μ·mature(w) ]   with organs fixed in (w,θ).
+   egg(w): r = 0.66·√(0.15+0.85w)·(1−w)^0.9, z = w      mature(w): the day-19 bud, normalised to height 1
+   H(t): logistic, 0.5 cm at day 0 → 24 cm at day 19.   μ_z, μ_r: smooth ramps, length deforms slightly ahead of girth */
+/* ---------- apical emergence ("scion") in material coordinates ----------
+   Every organ n owns a fixed patch of tissue: w ∈ [W_n, W_n + ℓ_n], θ ∈ θ_n ± ψ_n (its mature footprint).
+   The front w_k(t) = W0·√(H(t)/H(0)) marks the newest emerged organ. Tissue below the front fills (1 − c) of the
+   envelope; tissue above it (the young primordia) is compressed into an apical cap of size c:
+       γ(w,t) = ∫ ρ / ∫ ρ,   ρ = σ·(1 − c)/w_k + (1 − σ)·c/(1 − w_k),   σ = logistic((w_k − w)/0.02)
+   Organs never slide past each other, so the mature coverage holds at every moment; they grow out of the cap
+   at the centre and are carried down and outward. Size ∝ H/w_k ∝ √H, so every organ only ever grows. */
+const W0=.147;
+function Hgrow(D){return MH*HL(clamp(D,0,19))/HL19;}
+function wFront(D){return D>=19?1:Math.min(1,W0*Math.sqrt(Hgrow(D)/Hgrow(0)));}
+function kCount(lay,D){const wk=wFront(D);let k=0;for(const w of lay.Wf)if(w<=wk+1e-9)k++;return k;}
+function emergeDayW(w){if(w<=W0)return -.6*(W0-w)/W0;let a=0,b=19;for(let i=0;i<32;i++){const m=(a+b)/2;if(wFront(m)>=w)b=m;else a=m;}return b;}
+/* three-zone tissue map. Below the front w_k: emerged tissue, density (1−c−ε)/w_k. [w_k, w_k+δ]: the apical cap,
+   density c/δ, holding the newest tips and the primordia peeking out. Above: unformed tissue, collapsed to the apex
+   point (ε). δ = 0.7 × the front organ's footprint, so the newest tips always end at the apex.
+   c = 0.9·δ/(w_k+δ) keeps cap density below body density, so tissue only ever stretches as it leaves the cap:
+   tips are carried down by growth and never retract. */
+function capParams(D,lay){const wk=wFront(D);if(wk>=1)return null;
+  const W=lay.Wf,L=lay.Lw,N=W.length;let i=1;while(i<N-1&&W[i]<wk)i++;
+  const win=k=>{let a=0,m=0;for(let j=Math.max(0,k-3);j<=Math.min(N-1,k+3);j++){a+=L[j];m++;}return a/m;};
+  const tt=clamp((wk-W[i-1])/Math.max(1e-6,W[i]-W[i-1]),0,1);
+  const de=Math.min(clamp(.7*lerp(win(i-1),win(i),tt),.02,.1),1-wk),c=Math.min(.14,.9*de/(wk+de));
+  return {wk,de,c,eps:(1-wk-de)>1e-3?.002:0};}
+function emergeM(lay,n,cp){return cp?clamp((cp.wk+cp.de-lay.Wf[n])/cp.de,0,1):1;}
+function apexW(lay,n,cp){const t=lay.Wf[n]+lay.Lw[n],st_=sstep(.92,.99,t);return cp?Math.max(st_,sstep(cp.wk+.3*cp.de,cp.wk+cp.de,t)):st_;}
+function gammaTable(cp){
+  if(!cp)return null;const {wk,de,c,eps}=cp,n=MW.length,G=new Float64Array(n);let acc=0;
+  const up=Math.max(1e-3,1-wk-de);
+  for(let i=1;i<n;i++){const wm=(MW[i]+MW[i-1])/2,s1=1/(1+Math.exp((wm-wk)/.006)),s2=1/(1+Math.exp((wm-wk-de)/.006));
+    acc+=(s1*(1-c-eps)/wk+(1-s1)*s2*c/de+(1-s2)*eps/up)*(MW[i]-MW[i-1]);G[i]=acc;}
+  for(let i=1;i<n;i++)G[i]/=acc;return G;
+}
+const MAT=buildEnv(KF[3],19,{o:0});
+const MH=MAT.z[MAT.z.length-1], MW=MAT.s.map(v=>v/MAT.sApex);
+const EGG_R=MW.map(w=>.66*Math.sqrt(.15+.85*w)*Math.pow(1-w,.9)), EGG_Z=MW.slice();
+const HL=D=>1/(1+57.4*Math.exp(-.33*D)), HL19=HL(19);
+function morphEnv(D,wc){
+  const H=MH*HL(Math.max(0,D))/HL19, mz=sstep(1,18,D), mr=sstep(3,18.5,D);
+  const r=[],z=[];
+  /* the waist between fruit bulb and flower: from day ~5 its radius is held at the mature ratio
+     (neck ≈ 0.4 × widest fruit-bulb radius), instead of waiting for the egg→bud blend to reach it */
+  const r0=MW.map((w,i)=>lerp(EGG_R[i],MAT.r[i]/MH,mr));
+  let rb=0;for(let i=0;i<MW.length&&MW[i]<wc;i++)rb=Math.max(rb,r0[i]);
+  const rn=itp(MW,r0,wc),pinch=clamp(1-NECK_RATIO*rb/Math.max(1e-6,rn),0,.6)*sstep(3,11,D);
+  for(let i=0;i<MW.length;i++){const dn=(MW[i]-wc)/(MW[i]>wc?.26:.12);   /* gentle shoulder on the fruit side, a long taper up into the plume */r.push(H*r0[i]*(1-pinch*Math.exp(-dn*dn)));z.push(H*lerp(EGG_Z[i],MAT.z[i]/MH,mz));}
+  const s_=[0];for(let i=1;i<r.length;i++)s_.push(s_[i-1]+Math.max(1e-6,Math.hypot(r[i]-r[i-1],z[i]-z[i-1])));
+  return {r,z,s:s_,ix:MAT.ix,sRim:s_[140],sApex:s_[s_.length-1],H,scale:H/MH,rmax:Math.max(...r)};
+}
+function envMetric(env,x){const a=itp(env.ix,env.s,x),b=itp(env.ix,env.s,x+.01);return {r:itp(env.ix,env.r,x),ds:(b-a)/.01};}
+
+/* ---------- colours ---------- */
+const C={green:[.33,.52,.2],tube:[.34,.56,.19],cream:[.93,.88,.66],mag:[.8,.08,.34],brown:[.42,.31,.17],dry:[.3,.22,.13],
+  budTip:[.44,.64,.22],fruitTip:[.48,.74,.22],ripeTip:[.62,.84,.3],tubeTip:[.44,.6,.21],
+  oBudB:[.34,.56,.19],oBudT:[.44,.6,.21],oOpenB:[.72,.78,.42],oOpenT:[.86,.86,.55],
+  iBudB:[.34,.56,.19],iBudT:[.44,.6,.21],iOpen:[.97,.97,.94],wilt:[.62,.52,.32],
+  stam:[.95,.93,.8],anth:[.98,.84,.32],stig:[.93,.95,.6]};
+function coreK(idx,E){return .02*(1-E.core);}
+function bodyColor(idx,E){
+  const peri=mix3(C.green,C.mag,E.rip);
+  const tube=mix3(C.tube,C.brown,Math.max(.6*E.w,E.ab));
+  const thr=mix3(C.cream,C.brown,Math.max(.7*E.w,E.ab));
+  return mix3(mix3(peri,tube,sstep(NECK-.2,NECK+.2,idx)),thr,sstep(7.05,7.4,idx));
+}
+function hsl(h,s,l){const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return l-a*Math.max(-1,Math.min(k-3,9-k,1));};return [f(0),f(8),f(4)];}
+
+/* ---------- three.js ---------- */
+const view=$('#view');
+const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.setScissorTest(true);
+view.prepend(renderer.domElement);
+/* if the browser drops the WebGL context (memory pressure), ask for it back and say so instead of showing a blank stage */
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const n=document.getElementById('glLost');if(n)n.hidden=false;},false);
+renderer.domElement.addEventListener('webglcontextrestored',()=>{const n=document.getElementById('glLost');if(n)n.hidden=true;},false);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,1,.01,2000);
+camera.position.set(48,30,62);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.set(0,12,0);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.9;
+const hemi=new THREE.HemisphereLight(0xeef3ff,0x8a8f7a,.85);scene.add(hemi);
+const key=new THREE.DirectionalLight(0xffffff,.95);key.position.set(40,70,50);scene.add(key);
+const rimL=new THREE.DirectionalLight(0xffc6dc,.35);rimL.position.set(-50,20,-40);scene.add(rimL);
+const head=new THREE.DirectionalLight(0xfff6ee,.42);head.position.set(0,0,1);camera.add(head);head.target=new THREE.Object3D();scene.add(head.target);scene.add(camera);
+const bgDay=new THREE.Color(0x1a221c),bgNight=new THREE.Color(0x0a0d18),bg=new THREE.Color();
+
+const orgMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.62,metalness:0});
+/* surrounding petals are green outside and yellow inside: the blade's front face is its inner (adaxial) side */
+orgMat.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aInner;\nvarying float vInner;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvInner=aInner;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vInner;')
+    .replace('#include <color_fragment>','#include <color_fragment>\nif(gl_FrontFacing&&vInner>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.86,.46),vInner);');
+};
+const bodyMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.5,metalness:0});
+const styleMat=new THREE.MeshStandardMaterial({color:0xeee6bb,roughness:.5});
+const cladMat=new THREE.MeshStandardMaterial({color:0x3f6b2e,roughness:.7});
+
+function makeCladode(){
+  const sh=new THREE.Shape(),R=4.2,ri=.9;
+  for(let k=0;k<3;k++){const a=Math.PI/2+k*TAU/3,b=a+TAU/6;
+    const tip=[R*Math.cos(a),R*Math.sin(a)],mid=[ri*Math.cos(b),ri*Math.sin(b)];
+    if(k===0)sh.moveTo(tip[0],tip[1]);
+    const na=a+TAU/3,nt=[R*Math.cos(na),R*Math.sin(na)];
+    sh.quadraticCurveTo(mid[0]*1.15,mid[1]*1.15,nt[0],nt[1]);}
+  const g=new THREE.ExtrudeGeometry(sh,{depth:56,bevelEnabled:false,steps:1,curveSegments:10});
+  g.translate(0,0,-28);const m=new THREE.Mesh(g,cladMat);m.rotation.y=Math.PI/2;m.position.y=-R+.25;return m;
+}
+
+const MB=90,RB=48;
+const bodyIndex=(()=>{const a=[];for(let i=0;i<MB;i++)for(let j=0;j<RB;j++){const a0=i*(RB+1)+j,a1=a0+1,b0=a0+RB+1,b1=b0+1;a.push(a0,a1,b0,a1,b1,b0);}return a;})();
+
+function makeState(model){
+  const group=new THREE.Group();scene.add(group);
+  const og=new THREE.BufferGeometry();
+  const pos=new Float32Array(CAP*VPB*3),col=new Float32Array(CAP*VPB*3);
+  og.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+  og.setAttribute('color',new THREE.BufferAttribute(col,3).setUsage(THREE.DynamicDrawUsage));
+  const nrm=new Float32Array(CAP*VPB*3);og.setAttribute('normal',new THREE.BufferAttribute(nrm,3).setUsage(THREE.DynamicDrawUsage));
+  const inn=new Float32Array(CAP*VPB);og.setAttribute('aInner',new THREE.BufferAttribute(inn,1).setUsage(THREE.DynamicDrawUsage));
+  og.setIndex(new THREE.BufferAttribute(bladeIndex,1));
+  const om=new THREE.Mesh(og,orgMat);om.frustumCulled=false;group.add(om);
+  const bg_=new THREE.BufferGeometry();
+  const bpos=new Float32Array((MB+1)*(RB+1)*3),bcol=new Float32Array((MB+1)*(RB+1)*3);
+  bg_.setAttribute('position',new THREE.BufferAttribute(bpos,3).setUsage(THREE.DynamicDrawUsage));
+  bg_.setAttribute('color',new THREE.BufferAttribute(bcol,3).setUsage(THREE.DynamicDrawUsage));
+  bg_.setIndex(bodyIndex);
+  const bm=new THREE.Mesh(bg_,bodyMat);bm.frustumCulled=false;group.add(bm);
+  const sg=new THREE.CylinderGeometry(.2,.26,1,10,1);sg.translate(0,.5,0);
+  const sm=new THREE.Mesh(sg,styleMat);group.add(sm);
+  group.add(makeCladode());
+  return {model,group,og,pos,col,nrm,inn,bg:bg_,bpos,bcol,sm,nb:0,maxY:0,maxR:0,lay:null,par:'–',pts:[],frameCount:0};
+}
+
+function frameAt(Pc,idx,th){
+  const p=prof(Pc,idx),q=prof(Pc,Math.min(NPT-1-1e-6,idx+.01));
+  let dr=q.r-p.r,dz=q.z-p.z;const len=Math.hypot(dr,dz)||1e-6;dr/=len;dz/=len;
+  const c=Math.cos(th),s=Math.sin(th);
+  return {p:[p.r*c,p.z,p.r*s],eS:[dr*c,dz,dr*s],eN:[dz*c,-dr,dz*s],eT:[-s,0,c],r:p.r,len:len/.01};
+}
+
+const st={phi:137.508*Math.PI/180,den:1,hl:0,model:0,compare:false};
+const states=[makeState(0),makeState(1),makeState(2)];
+function relayout(){for(const s of states)s.lay=layout(s.model,st.den,st.phi);}
+relayout();
+
+const UP=[0,1,0];
+/* the outer ring at anthesis: one set of long, skinny, reflexed petals (cm, rad) */
+const RING={L:15.5,W:.62,a:1.3,k:.95};
+function build(s,D,Pc,E){
+  s.nb=0;s.maxY=0;s.maxR=0;s.pts.length=0;
+  const lay=s.lay,phi=lay.phi;
+  /* body: closed bud = the deforming envelope core; open = rim + throat */
+  const cp=capParams(D,lay),G=gammaTable(cp),gam=w=>G?itp(MW,G,w):w;
+  /* the waist sits wherever the neck tissue currently is */
+  const env=D<19?morphEnv(D,gam(itp(MAT.ix,MW,NECK))):buildEnv(Pc,D,E),cl=1-E.o;
+  let k=0;
+  for(let i=0;i<=MB;i++){const t=i/MB;let idx,p,c;
+    const sc=t*env.sApex,e=envAt(env,sc),ixc=itp(env.s,env.ix,sc);
+    let q;if(t<=.78){idx=7*t/.78;q=prof(Pc,idx);}else{idx=7+2*(t-.78)/.22;q=prof(Pc,idx);}
+    p={r:lerp(q.r,e.r,cl),z:lerp(q.z,e.z,cl)};
+    const ci=lerp(idx,ixc,cl);
+    c=bodyColor(Math.min(ci,7),E);if(ci>7)c=mix3(c,C.oBudB,cl);c=mix3(c,mix3([.07,.11,.05],[.22,.4,.13],sstep(3.7,4.3,ci)),.92*cl*(1-E.core));c=mix3(c,C.tubeTip,sstep(7.82,7.97,ci)*cl);   /* the very apex reads as petal tip */
+    if(p.z>s.maxY)s.maxY=p.z;if(p.r>s.maxR)s.maxR=p.r;const ck=coreK(idx,E);
+    for(let j=0;j<=RB;j++){const a=TAU*j/RB;
+      const cr_=p.r*(1-ck);s.bpos[k]=cr_*Math.cos(a);s.bpos[k+1]=p.z;s.bpos[k+2]=cr_*Math.sin(a);
+      s.bcol[k]=c[0];s.bcol[k+1]=c[1];s.bcol[k+2]=c[2];k+=3;}}
+  s.bg.attributes.position.needsUpdate=true;s.bg.attributes.color.needsUpdate=true;s.bg.computeVertexNormals();
+
+  /* bracteoles: shingles on the envelope in the bud, free blades when they spread or become fruit scales */
+  const sOf=x=>itp(env.ix,env.s,x);
+  const sW=w=>itp(env.ix,env.s,itp(MW,MAT.ix,gam(clamp(w,0,1))));
+  const envS=D<19?env:buildEnv(Pc,D,{o:0}),sWS=w=>itp(envS.ix,envS.s,itp(MW,MAT.ix,gam(clamp(w,0,1))));
+  const ramp=1;
+  for(const g of lay.org){
+    const eg=emergeM(lay,g.n,cp);if(eg<=0)continue;
+    const age=D-lay.Tn[g.n],wn=lay.Wf[g.n],lw=lay.Lw[g.n],psi=lay.Psi[g.n],sFn=u=>sW(Math.min(1,wn+u*lw));
+    const F=frameAt(Pc,g.idx,g.theta);
+    const rr=F.r/g.r,ss=F.len/g.lenRef,stretch=Math.sqrt(Math.max(.01,rr*ss));
+    const grade=g.zone==='T'?1+.35*sstep(5.6,6.85,g.idx):1;
+    const s0=sFn(0),Ls=sFn(1)-s0;
+    let m,flare=0,Wf,Lf,alpha,kappa,cup,shape,cb,ct;
+    const sg=lay.S[g.n];   /* 0 fruit form → 1 flower form */
+    /* one flare rule for every organ: strongest low on the bulb, fading smoothly with σ */
+    flare=(.3*sstep(5,19,D)*(1-sstep(.8,3.2,g.idx))+.06*sstep(3,12,age)*(1-sg))*(1-E.fr)*(1-E.o);
+    if(g.zone==='P'){
+      /* flower-form scales open with the stalk at anthesis, then shrink back into fruit scales as the fruit sets */
+      m=Math.max(E.fr,E.o*sg);const fr=E.fr;
+      Wf=lerp(Math.min(1.2*psi*F.r,1.7),g.Wref*rr,fr);Lf=lerp(Ls,g.Lref*stretch,fr);
+      alpha=lerp(lerp(.22,.2,E.w),.42,fr);kappa=lerp(lerp(.15,-.3,E.w),.85,fr);cup=lerp(.05,-.15,fr);shape=u=>lerp(SH.petal(u),SH.tri(u),fr);
+      const k=sg*(1-E.fr);
+      cb=mix3(bodyColor(g.idx,E),C.tube,k);ct=mix3(mix3(mix3(C.budTip,C.fruitTip,E.fr),C.ripeTip,E.rip),C.tubeTip,k);
+    }else{
+      const fade=Math.pow(1-E.ab,1.5);if(fade<.01)continue;
+      const up=sstep(4.15,6.85,g.idx);
+      const ring=sstep(5.9,6.6,g.idx);
+      m=E.o;Wf=lerp(Math.min(1.2*psi*F.r,1.7),RING.W,ring)*fade;Lf=lerp(Ls,RING.L,ring)*fade;
+      alpha=lerp(lerp(.22+.25*up,RING.a,ring),.2,E.w);kappa=lerp(lerp(.15,RING.k,ring),-.3,E.w);cup=.05;shape=ring>.5?'lance':'petal';
+      const br=Math.max(.5*E.w,E.ab),op=E.o*Math.max(.3*up,ring);
+      cb=mix3(C.tube,C.brown,br);ct=mix3(C.tubeTip,C.dry,br);
+      if(fade<1){m=Math.max(m,1-fade);}
+    }
+    if(st.hl){const h=hsl(((g.n%st.hl)/st.hl+.55)%1,.75,.58);cb=mix3(cb,h,.6);ct=mix3(ct,h,.6);}
+    /* the petal as it lies on the closed bud */
+    const tpf=lerp(.32,.07,sg*sg),pshape=u=>Math.min(1,.8+.9*u)*Math.min(1,Math.pow(Math.max(0,1-u)/tpf,.85));
+    shingleGrid(TMPS,envS,g.theta,u=>sWS(Math.min(1,wn+u*lw)),psi,pshape,.03*env.scale+.002,.07,flare,0,lay.Rank[g.n]*RANK_LIFT*env.scale);
+    let A=TMPS;
+    const oN=openOf(lay,g.n,D);
+    if(oN>0||E.w>0){
+      /* flower-form petals peel back the most; fruit-form scales barely move. Wilting relaxes and droops them. */
+      const fl=sg*sg, fade=g.zone==='T'?Math.pow(1-E.ab,1.5):1;if(fade<.01)continue;
+      /* any surrounding petal that covers the head always leans out further than the white petals beneath it,
+         so the white cup can never push through it */
+      const oIw=sstep(.06,.92,sstep(19.64,20.17,D)),cov=sstep(.25,.6,fl);
+      const b0=Math.max((.12+.55*fl)*oN,(1.08*oIw+.12*sstep(0,.1,oIw))*cov)*(1-.7*E.w), kap=Math.max((.15+.85*fl)*oN,.35*oIw*cov)*(1-.6*E.w)-.6*E.w*fl;
+      const stt=.75*fl*sstep(0,.6,Math.max(oN,oIw));
+      unfurlGrid(TMPU,TMPS,b0+.4*Math.max(0,kap)*stt,kap*(1-.7*stt),(1+.2*fl*oN)*fade,.6*oN,fade,stt);A=TMPU;
+    }
+    const inY=g.zone==='T'?1:sg*sg*(1-E.fr);
+    if(g.zone==='P'&&E.fr>0){freeGrid(TMPF,[F.p[0]+F.eN[0]*.02,F.p[1]+F.eN[1]*.02,F.p[2]+F.eN[2]*.02],F.eS,F.eN,F.eT,g.Lref*stretch,g.Wref*rr,.42,.85,-.15,'tri');emit(s,A,TMPF,E.fr,cb,ct,inY);}
+    else emit(s,A,A,0,cb,ct,inY);
+    m=E.fr;
+    if(g.zone==='P'){const eb=envAt(env,s0);s.pts.push({n:g.n,p:m<1?[eb.r*Math.cos(g.theta),eb.z,eb.r*Math.sin(g.theta)]:F.p});}
+  }
+
+  /* perianth: shingles spiralling up the dome to the apex, peeling into free tepals at anthesis */
+  const rim=prof(Pc,7);
+  const gL=D<19?Math.pow(clamp(rim.z/22,.03,1),.75):1;
+  const dried=E.ab, gone=1-sstep(34,40,D);
+  const mT=E.o;
+  const domeL=env.sApex-env.sRim;
+  for(let q=0;q<NO+NI;q++){
+    const n=lay.nB+q;if(gone<=.001)continue;const eg=emergeM(lay,n,cp);if(eg<=0)continue;
+    const inner=q>=NO;const rank=inner?(q-NO)/NI:q/NO*.3;
+    const th=n*phi,c=Math.cos(th),sn=Math.sin(th);
+    const eN=[c,0,sn],eT=[-sn,0,c];
+    const br=rim.r*(1-.14*(inner?.4+.6*rank:rank*.2));
+    const P=[br*c,rim.z-(inner?.25+.3*rank:0),br*sn];
+    let L,W,al,ka,cup,cb,ct;
+    if(!inner){
+      L=lerp(RING.L,9,E.w);W=lerp(RING.W,.5,E.w);al=lerp(RING.a,.25,E.w);ka=lerp(RING.k,-.8,E.w);cup=.05;
+      cb=mix3(C.tube,C.wilt,E.w);ct=mix3(C.tubeTip,C.wilt,E.w);
+    }else{
+      L=lerp(12,8,E.w);W=lerp(4.0,2.4,E.w);al=lerp(.78-.25*rank,-.05,E.w);ka=lerp(.42,-.8,E.w);cup=.28;
+      const em=sstep(10,19,D);
+      cb=mix3(C.iOpen,C.wilt,E.w);ct=mix3(C.iOpen,C.wilt,E.w);
+    }
+    L*=ramp*(1-.55*dried)*gone;W*=ramp*(1-.5*dried)*gone;
+    cb=mix3(cb,C.dry,dried);ct=mix3(ct,C.dry,dried);
+    if(st.hl&&!E.o){const h=hsl(((n%st.hl)/st.hl+.55)%1,.75,.58);cb=mix3(cb,h,.6);ct=mix3(ct,h,.6);}
+    /* white petals open together with the surrounding petals that peel back off them (no delay) */
+    const wn=lay.Wf[n],lw=lay.Lw[n],oN=inner?sstep(19.64,20.17,D):openOf(lay,n,D),wRim=itp(MAT.ix,MW,6.95);
+    /* every tepal is attached at the rim. In the bud its lower part lies hidden under the older petals (it keeps the
+       lift of its visible base, so it can never rise above them); only its tip shows. At anthesis that same whole petal
+       unfurls about the rim: outer tepals bend back into the ring, inner ones open into the white cup. */
+    const w0=Math.min(wn,wRim),w1=Math.min(1,wn+lw),slo=sWS(wn);
+    /* inner (white) tepals lie folded beneath every outer petal in the bud, never showing; outer ones wrap the head */
+    /* inner (white) tepals: real tombstone-shaped petals attached at the rim, folded in over each other inside the closed
+       head (hidden there the whole time). The same petal later unfurls; nothing is created at opening. */
+    if(inner){const oI=sstep(.06,.92,oN);
+      innerPetal(TMPU,envS,th,env.scale,3.1*env.scale,rank,oI,E.w,(1-.5*dried)*gone,(1-.55*dried)*gone,oN);
+      emit(s,TMPU,TMPU,0,cb,ct);continue;}
+    shingleGrid(TMPS,envS,th,u=>sWS(lerp(w0,w1,u)),lay.Psi[n],'petal',.03*env.scale+.002,.07,0,0,lay.Rank[n]*RANK_LIFT*env.scale,slo);
+    if(oN<=0&&E.w<=0){emit(s,TMPS,TMPS,0,cb,ct,1);continue;}
+    let b0,kap,grow,flat=.6*oN;
+    if(!inner){b0=lerp(.2,1.45,oN)*(1-.75*E.w);kap=lerp(.1,1.35,oN)*(1-.6*E.w)-.7*E.w;grow=1+.15*oN;}
+    else{const oI=sstep(.35,1,oN);b0=lerp(.02,1.0-.3*rank,oI)*(1-.85*E.w);kap=lerp(0,.45,oI)*(1-.6*E.w)-.5*E.w;grow=1+.25*oI;flat=.5*oI;}
+    unfurlGrid(TMPU,TMPS,b0,kap,grow*(1-.55*dried)*gone,flat,(1-.5*dried)*gone);
+    emit(s,TMPU,TMPU,0,cb,ct,1);
+  }
+
+  /* stamens + style + stigma */
+  const sex=sstep(18.6,19.5,D)*(1-E.ab)*gL;
+  if(sex>.01){
+    for(let j=0;j<NSTAM;j++){
+      const ring=(j%3)/2,th=j*phi,c=Math.cos(th),sn=Math.sin(th);
+      const p=prof(Pc,7.9+.7*ring);const P=[p.r*c,p.z,p.r*sn];
+      const L=lerp(4.5,7+1.2*ring,E.o)*(1-.35*E.w)*sex;
+      const al=lerp(.05,.22+.3*ring,E.o)-.1*E.w;
+      blade(s,P,UP,[c,0,sn],[-sn,0,c],L,.11,al,.25+.4*E.w,0,'thread',mix3(C.stam,C.wilt,E.w),mix3(C.anth,C.wilt,E.w));
+    }
+    const base=prof(Pc,9-1e-6);const sl=lerp(4.6,14.5,E.o)*(1-.3*E.w)*sex;   /* stays inside the closed head until it opens */
+    s.sm.visible=true;s.sm.position.set(0,base.z,0);s.sm.scale.set(Math.max(.3,sex),Math.max(.01,sl),Math.max(.3,sex));
+    const top=base.z+sl;if(top>s.maxY)s.maxY=top;
+    for(let j=0;j<NSTIG;j++){const th=TAU*j/NSTIG,c=Math.cos(th),sn=Math.sin(th);
+      blade(s,[.15*c,top,.15*sn],UP,[c,0,sn],[-sn,0,c],(.7+1.7*E.o)*sex,.22,lerp(.15,1.15,E.o)-.3*E.w,.45,0,'lance',C.stig,mix3(C.stig,C.wilt,E.w));}
+  }else s.sm.visible=false;
+
+  const pa=s.og.attributes.position,ca=s.og.attributes.color;
+  pa.needsUpdate=true;ca.needsUpdate=true;
+  /* normals straight from each blade's grid (only the blades in use), and upload only the used range */
+  bladeNormals(s);
+  const used=s.nb*VPB*3;
+  for(const a of [pa,ca,s.og.attributes.normal]){a.updateRange.offset=0;a.updateRange.count=Math.max(3,used);a.needsUpdate=true;}
+  {const a=s.og.attributes.aInner;a.updateRange.offset=0;a.updateRange.count=Math.max(1,s.nb*VPB);a.needsUpdate=true;}
+  s.og.setDrawRange(0,s.nb*IPB);
+
+  if((s.frameCount++)%12===0)s.par=parastichies(s.pts);
+}
+
+function parastichies(pts){
+  if(pts.length<8)return '–';
+  const cnt={};
+  for(const a of pts){const ds=[];for(const b of pts)if(b!==a){const d=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],a.p[2]-b.p[2]);ds.push([d,Math.abs(a.n-b.n)]);}
+    ds.sort((x,y)=>x[0]-y[0]);for(let i=0;i<2&&i<ds.length;i++){const m=ds[i][1];cnt[m]=(cnt[m]||0)+1;}}
+  const top=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,2).map(e=>+e[0]).sort((x,y)=>x-y);
+  return top.length===2?top[0]+' & '+top[1]:String(top[0]);
+}
+
+/* ---------- time ---------- */
+function tlToDay(t){if(t<.27)return 19.5*t/.27;if(t<.73)return 19.5+2*(t-.27)/.46;return 21.5+33.5*(t-.73)/.27;}
+function dayToTl(D){if(D<19.5)return .27*D/19.5;if(D<21.5)return .27+.46*(D-19.5)/2;return .73+.27*(D-21.5)/33.5;}
+function stageName(D){
+  if(D<2)return 'Bud initiation at the areole';if(D<12)return 'Bud elongation';if(D<19.75)return 'Mature bud';
+  if(D<20.3)return 'Anthesis, night bloom';if(D<21.5)return 'Wilting at dawn';if(D<28)return 'Fruit set';
+  if(D<42)return 'Fruit enlargement';if(D<52)return 'Colour break';return 'Ripe fruit';}
+function clock(D){const day=Math.floor(D)+1;if(D<19.5||D>21.5)return 'Day '+day;
+  const m=Math.round((D%1)*1440),hh=String(Math.floor(m/60)%24).padStart(2,'0'),mm=String(m%60).padStart(2,'0');return 'Day '+day+' · '+hh+':'+mm;}
+
+const ticksEl=$('#ticks');
+[[0,'initiation',''],[19,'mature bud','opt'],[19.85,'anthesis',''],[21.5,'fruit set','opt'],[42,'colour break','opt'],[55,'ripe','']].forEach(([D,l,c])=>{
+  const sp=document.createElement('span');sp.textContent=l;if(c)sp.className=c;
+  const t=dayToTl(D);sp.style.left=(t*100)+'%';
+  if(t===0){sp.style.transform='none';}if(t===1){sp.style.transform='translateX(-100%)';}
+  ticksEl.appendChild(sp);});
+
+/* ---------- L-string ---------- */
+const lstr=$('#lstr'),strLen=$('#strLen');let lastStrKey='';
+function updateString(D){
+  const lay=states[st.model].lay;const mods=[];
+  const kS=kCount(lay,D);for(let n=0;n<lay.Ntot;n++){const T=lay.Tn[n];if(n>=kS)break;
+    const t=n<lay.nB?'B':(n<lay.nB+NO?'O':'I');mods.push([t,n,Math.max(0,D-T)]);}
+  const done=mods.length>=lay.Ntot;
+  const key=mods.length+'|'+D.toFixed(1)+'|'+st.model;if(key===lastStrKey)return;lastStrKey=key;
+  const f=m=>`[&amp;<span class="${m[0]}">${m[0]}(${m[1]},${m[2].toFixed(1)})</span>]/`;
+  let html='';
+  if(mods.length<=7)html=mods.map(f).join('');
+  else html=mods.slice(0,4).map(f).join('')+' … '+mods.slice(-3).map(f).join('');
+  html+=done?'[S]<sup>89</sup> G':`<span class="A">A(${mods.length})</span>`;
+  lstr.innerHTML=html||'<span class="A">A(0)</span>';
+  strLen.textContent=(done?lay.Ntot+NSTAM+1:mods.length+1)+' modules';
+}
+
+/* ---------- UI ---------- */
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,tl=.25,speed=1;
+const playBtn=$('#play'),tlIn=$('#tl');
+if(reduce){controls.autoRotate=false;$('#rot').checked=false;}
+playBtn.textContent=playing?'Pause':'Play';
+playBtn.onclick=()=>{playing=!playing;playBtn.textContent=playing?'Pause':'Play';};
+tlIn.oninput=()=>{tl=tlIn.value/1000;};
+$('#speed').onchange=e=>speed=+e.target.value;
+$('#rot').onchange=e=>controls.autoRotate=e.target.checked;
+document.querySelectorAll('.model').forEach(b=>b.onclick=()=>{
+  st.model=+b.dataset.model;document.querySelectorAll('.model').forEach(x=>x.setAttribute('aria-pressed',x===b));lastStrKey='';});
+$('#compare').onchange=e=>{st.compare=e.target.checked;$('#cmpLabels').hidden=!st.compare;};
+const phiIn=$('#phi'),phiOut=$('#phiOut');
+function setPhi(v){phiIn.value=v;phiOut.textContent=(+v).toFixed(2)+'°';st.phi=v*Math.PI/180;relayout();lastStrKey='';}
+phiIn.oninput=()=>setPhi(+phiIn.value);
+$('#golden').onclick=()=>setPhi(137.508);$('#lucas').onclick=()=>setPhi(99.502);
+phiIn.min=95;
+const denIn=$('#den');denIn.oninput=()=>{st.den=+denIn.value;$('#denOut').textContent=st.den.toFixed(2)+'×';relayout();lastStrKey='';};
+document.querySelectorAll('#hl button').forEach(b=>b.onclick=()=>{st.hl=+b.dataset.m;document.querySelectorAll('#hl button').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+
+const hDay=$('#hDay'),hStage=$('#hStage'),hLen=$('#hLen'),hOrg=$('#hOrg'),hPar=$('#hPar');
+let W=1,H=1;
+function resize(){W=view.clientWidth;H=view.clientHeight;renderer.setSize(W,H,false);}
+new ResizeObserver(resize).observe(view);resize();
+
+let last=performance.now(),hold=0,camDist=null;
+const tgt=new THREE.Vector3();
+const glMsg=document.getElementById('glLost');
+function loop(now){
+  requestAnimationFrame(loop);
+  /* the viewer can report a 0×0 size for a moment while the page loads in its frame: skip those frames
+     (a 0/0 aspect used to turn the camera into NaN for good, leaving only the background visible) */
+  if(!(W>1&&H>1)){resize();return;}
+  try{frame(now);}catch(err){glMsg.hidden=false;glMsg.textContent='Render error: '+(err&&err.message||err);console.error(err);}
+}
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){
+    if(tl>=1){hold+=dt;if(hold>1.6){tl=0;hold=0;}}
+    else tl=Math.min(1,tl+dt*speed/48);
+    tlIn.value=Math.round(tl*1000);
+  }
+  const D=tlToDay(tl),Pc=profileAt(D);
+  const E={o:sstep(19.55,20.3,D),w:sstep(20.3,20.9,D),ab:sstep(21.5,27,D),rip:sstep(42,52,D),fr:sstep(22,40,D),core:sstep(21.5,30,D)};
+  const active=st.compare?[0,1,2]:[st.model];
+  let mY=0,mR=0;
+  for(const i of active){build(states[i],D,Pc,E);mY=Math.max(mY,states[i].maxY);mR=Math.max(mR,states[i].maxR);}
+  const night=sstep(19.6,19.8,D)*(1-sstep(20.25,20.4,D));
+  bg.copy(bgDay).lerp(bgNight,night);
+  key.intensity=lerp(.8,.5,night);hemi.intensity=lerp(.85,.65,night);
+
+  if($('#frame').checked){
+    const span=Math.max(mY*1.05,mR*2.2,.6);
+    tgt.set(0,mY*.48,0);controls.target.lerp(tgt,.08);
+    const aspect=st.compare?(W/3)/H:W/H;
+    const want=span/(2*Math.tan(THREE.MathUtils.degToRad(16)))*Math.max(1,1.15/aspect)+Math.min(4,span*.3);
+    const dir=camera.position.clone().sub(controls.target);const cur=dir.length();
+    if(isFinite(want)&&cur>1e-6)camera.position.copy(controls.target).add(dir.normalize().multiplyScalar(cur+(want-cur)*.08));
+  }
+  /* self-repair: if anything ever made the camera invalid, put it back on a sane view */
+  const cp_=camera.position,ct_=controls.target;
+  if(![cp_.x,cp_.y,cp_.z,ct_.x,ct_.y,ct_.z].every(isFinite)){ct_.set(0,Math.max(1,mY*.48)||5,0);cp_.set(30,20,40);}
+  controls.update();head.target.position.copy(controls.target);
+  {const cd=camera.position.distanceTo(controls.target);camera.near=Math.max(.002,cd*.01);camera.far=cd*40+60;}
+
+  const s=states[st.model];
+  hDay.textContent=clock(D);hStage.textContent=stageName(D);
+  hLen.textContent=mY.toFixed(1)+' cm';
+  hOrg.textContent=kCount(s.lay,D)+' of '+s.lay.Ntot+' emerged';
+  hPar.textContent=s.par;
+  if(st.compare)for(let i=0;i<3;i++)$('#cp'+i).textContent=states[i].par+' spirals';
+  updateString(D);
+
+  scene.background=bg;
+  if(st.compare){
+    const w3=Math.floor(W/3);
+    camera.aspect=w3/H;camera.updateProjectionMatrix();
+    for(let i=0;i<3;i++){states.forEach((x,j)=>x.group.visible=j===i);
+      renderer.setViewport(i*w3,0,w3,H);renderer.setScissor(i*w3,0,w3,H);renderer.render(scene,camera);}
+  }else{
+    camera.aspect=W/H;camera.updateProjectionMatrix();
+    states.forEach((x,j)=>x.group.visible=j===st.model);
+    renderer.setViewport(0,0,W,H);renderer.setScissor(0,0,W,H);renderer.render(scene,camera);
+  }
+}
+requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
