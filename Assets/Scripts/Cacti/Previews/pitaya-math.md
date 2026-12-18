@@ -505,7 +505,7 @@ consecutive Fibonacci numbers, and they climb as the fruit's girth grows (3,5 �
 | Organs (A/B) | 59 bracts + 21 white tepals = 80 |
 | Organs (C) | 31 bracts + 21 white tepals = 52 |
 | Last organ emerges | D ≈ 15.2 |
-| Anthesis | D 19.55 → 20.30, i.e. 13:12 → 07:12 on day 20 |
+| Anthesis | D 19.55 → 20.30 (HUD clock: Day 20 13:12 → Day 21 07:12) |
 | Fruit (D = 55) | rim height ≈ 11.9 cm, max radius ≈ 4.8 cm |
 | Mesh budget | ≤ 380 blades × 153 vertices, plus a 91 × 49 body |
 
